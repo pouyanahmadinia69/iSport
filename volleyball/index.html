@@ -314,30 +314,31 @@ function undoPP(id){let i=-1;S.pp.forEach((e,k)=>{if(e.id===id)i=k});if(i<0){toa
 /* ---- files ---- */
 async function saveFile(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});return}}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-const COL={t:['نام تیم','سطح'],m:['تاریخ','ترتیب بازی','سانس','تیم اول','تیم دوم','ست1 تیم اول','ست1 تیم دوم','ست2 تیم اول','ست2 تیم دوم','ست3 تیم اول','ست3 تیم دوم'],p:['تاریخ','تیم‌های حاضر','ساعت','دقیقه','نوع جلسه']};
+const COL={t:['نام تیم','سطح','شماره','نام بازیکن','سایز لباس','کاپیتان','لباس انتخابی'],m:['تاریخ','ترتیب بازی','سانس','تیم اول','تیم دوم','ست1 تیم اول','ست1 تیم دوم','ست2 تیم اول','ست2 تیم دوم','ست3 تیم اول','ست3 تیم دوم'],p:['تاریخ','تیم‌های حاضر','ساعت','دقیقه','نوع جلسه']};
 const nz=s=>en(s).replace(/\s+/g,'');
 const FN={t:'teams',m:'matches',p:'practice',s:'standings'};
 function sheets(k){
- if(k==='t')return[{n:'تیم‌ها',h:COL.t,r:S.teams.map(t=>[t.name,t.level])}];
+ if(k==='t')return[{n:'تیم‌ها',h:COL.t,r:S.teams.flatMap(t=>{const pl=t.players||[];return pl.length?pl.map(q=>[t.name,t.level,q.no,q.name,q.sz||'',q.id===t.cap?'بله':'',t.kit||'']):[[t.name,t.level,'','','','',t.kit||'']]})}];
  if(k==='m')return[{n:'برنامه و نتایج',h:[...COL.m,'برنده','وضعیت','روز'],r:S.matches.map(g=>{const r=res(g);return[g.date,g.order,g.slot,nm(g.a),nm(g.b),...g.s.flat(),nm(r.w),r.st,dayName(g.date)]})}];
  if(k==='p')return[{n:'تمرینات',h:[...COL.p,'روز'],r:S.practices.map(p=>[p.date,p.teams.map(nm).join(' / '),p.slot,p.min,p.type,dayName(p.date)])},
   {n:'خلاصه تیم‌ها',h:['تیم','سطح','تاریخ‌های تمرین','تعداد جلسات','کنترل'],r:S.teams.map(t=>{const ps=S.practices.filter(p=>p.teams.includes(t.id));return[t.name,t.level,ps.map(p=>fd(p.date)).join('، '),ps.length,ps.length===S.need?'تأیید':'بررسی']})}];
  if(k==='s')return[{n:'رده‌بندی',h:['رتبه','تیم','بازی','برد','باخت','ست +','ست −','معدل ست','پوئن +','پوئن −','معدل پوئن'],r:stats().map((t,i)=>[i+1,t.name,t.p,t.w,t.l,t.sw,t.sl,+t.sr.toFixed(3),t.pw,t.pl,+t.pr.toFixed(3)])}]}
 const exSlot=()=>S.slots[0]?slotLabel(S.slots[0]):'19:30-21:00';
-const TPL={t:()=>[['STORM','حرفه‌ای']],m:()=>[['1405/08/23','اول',exSlot(),'NWG','STORM',25,22,10,25,16,14]],p:()=>[['1405/08/02','STORM / topgun',exSlot(),90,'حرفه‌ای']]};
+const TPL={t:()=>[['STORM','حرفه‌ای','10','علی رضایی','L','بله','مدل 2 آبی'],['STORM','حرفه‌ای','7','رضا کریمی','M','','']],m:()=>[['1405/08/23','اول',exSlot(),'NWG','STORM',25,22,10,25,16,14]],p:()=>[['1405/08/02','STORM / topgun',exSlot(),90,'حرفه‌ای']]};
 function xl(list,fn){if(typeof XLSX==='undefined'){toast('کتابخانه اکسل بارگذاری نشده؛ یک بار با اینترنت باز کنید');return}
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
  list.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet([s.h,...s.r]);ws['!cols']=s.h.map(()=>({wch:20}));XLSX.utils.book_append_sheet(wb,ws,s.n)});
  saveFile(new File([XLSX.write(wb,{bookType:'xlsx',type:'array'})],fn,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
 const mapSlot=(l,date)=>{if(!l)return'';const ls=S.slots.map(slotLabel);if(ls.includes(l))return l;const dn=dayName(date),c=S.slots.filter(s=>(!dn||!s.day||s.day===dn)&&tOnly(slotLabel(s))===tOnly(l))[0];return c?slotLabel(c):l};
-const tid=n=>{n=String(n).trim();if(!n)return'';let t=S.teams.find(x=>x.name.toLowerCase()===n.toLowerCase());if(!t){t={id:uid(),name:n,level:''};S.teams.push(t)}return t.id};
+const tid=n=>{n=String(n).trim();if(!n)return'';let t=S.teams.find(x=>x.name.toLowerCase()===n.toLowerCase());if(!t){t={id:uid(),name:n,level:'',cap:'',kit:'',file:null,players:[]};S.teams.push(t)}return t.id};
 function importX(k,file){if(typeof XLSX==='undefined'){toast('کتابخانه اکسل بارگذاری نشده؛ یک بار با اینترنت باز کنید');return}
  const fr=new FileReader();fr.onload=()=>{try{
   const wb=XLSX.read(fr.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
   const hd=(rows[0]||[]).map(nz),ix=COL[k].map(c=>hd.indexOf(nz(c)));
-  if(ix.some(i=>i<0))throw 0;
+  if(k==='t'?ix[0]<0:ix.some(i=>i<0))throw 0;
   const data=rows.slice(1).filter(r=>r.some(c=>String(c).trim()!=='')),g=(r,i)=>String(r[ix[i]]??'').trim();
-  if(k==='t')data.forEach(r=>{const id=tid(g(r,0));if(id)S.teams.find(t=>t.id===id).level=g(r,1)});
+  if(k==='t')data.forEach(r=>{const id=tid(g(r,0));if(!id)return;const t=S.teams.find(x=>x.id===id);t.players=t.players||[];if(g(r,1))t.level=g(r,1);if(g(r,6))t.kit=g(r,6);const n=g(r,3);if(!n)return;
+   let q=t.players.find(x=>x.name===n);if(!q){q={id:uid(),no:'',name:n,sz:''};t.players.push(q)}q.no=en(g(r,2));q.sz=g(r,4).toUpperCase();if(/^(بله|yes|1|x)$/i.test(g(r,5)))t.cap=q.id});
   if(k==='m'){S.pp=[];S.matches=data.map(r=>({id:uid(),date:normDate(g(r,0)),order:g(r,1),slot:mapSlot(en(g(r,2)),normDate(g(r,0))),a:tid(g(r,3)),b:tid(g(r,4)),s:[[5,6],[7,8],[9,10]].map(([a,b])=>[en(g(r,a)),en(g(r,b))])}))}
   if(k==='p')S.practices=data.map(r=>({id:uid(),date:normDate(g(r,0)),teams:g(r,1).split(/\s*[\/،,؛;]\s*/).map(tid).filter(Boolean),slot:mapSlot(en(g(r,2)),normDate(g(r,0))),min:+en(g(r,3))||90,type:g(r,4)})).sort(dcmp);
   save();render();toast('ورود اطلاعات انجام شد ('+data.length+' ردیف)')}catch(e){toast('فایل با قالب جور نیست؛ «دریافت قالب» را بزنید')}};
